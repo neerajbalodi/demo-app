@@ -8,10 +8,10 @@ pipeline {
     }
 
     environment {
-        APP_NAME           = 'myapp'
-        JAR_NAME           = 'myapp-0.0.1-SNAPSHOT.jar'
-        APP_PORT           = '8080'
-        APP_DIR            = "${JENKINS_HOME}/apps/myapp"
+        APP_NAME            = 'myapp'
+        JAR_NAME            = 'myapp-0.0.1-SNAPSHOT.jar'
+        APP_PORT            = '8080'
+        APP_DIR             = "${JENKINS_HOME}/apps/myapp"
         // Stops Jenkins from killing the app process when this build finishes
         JENKINS_NODE_COOKIE = 'dontKillMe'
     }
@@ -25,8 +25,12 @@ pipeline {
 
         stage('Build') {
             steps {
-                sh 'chmod +x mvnw || true'
-                sh './mvnw -B clean package -DskipTests'
+                sh '''
+                    export MAVEN_USER_HOME="$WORKSPACE/.m2"
+                    mkdir -p "$MAVEN_USER_HOME"
+                    chmod +x mvnw || true
+                    ./mvnw -B clean package -DskipTests
+                '''
             }
             post {
                 success {
