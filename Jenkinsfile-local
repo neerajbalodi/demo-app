@@ -10,7 +10,7 @@ pipeline {
     environment {
         APP_NAME            = 'myapp'
         JAR_NAME            = 'myapp-0.0.1-SNAPSHOT.jar'
-        APP_PORT            = '8080'
+        APP_PORT            = '8081'
         APP_DIR             = "${JENKINS_HOME}/apps/myapp"
         // Portable JDK is downloaded here once and reused by later builds
         BUILD_JDK_DIR       = "${JENKINS_HOME}/tools/temurin-21"
