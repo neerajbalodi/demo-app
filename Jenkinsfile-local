@@ -27,9 +27,10 @@ pipeline {
             steps {
                 sh '''
                     export MAVEN_USER_HOME="$WORKSPACE/.m2"
-                    mkdir -p "$MAVEN_USER_HOME"
+                    export MAVEN_REPO_LOCAL="$WORKSPACE/.m2/repository"
+                    mkdir -p "$MAVEN_REPO_LOCAL"
                     chmod +x mvnw || true
-                    ./mvnw -B clean package -DskipTests
+                    ./mvnw -B -Dmaven.repo.local="$MAVEN_REPO_LOCAL" clean package -DskipTests
                 '''
             }
             post {
