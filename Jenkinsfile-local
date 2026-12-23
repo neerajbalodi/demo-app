@@ -35,6 +35,13 @@ pipeline {
                     echo "JAVA_HOME=$JAVA_HOME"
                     java -version
 
+                    # Diagnose the JDK: release 21 needs lib/ct.sym and javac support
+                    echo "--- JDK diagnostics ---"
+                    ls -l "$JAVA_HOME/lib/ct.sym" 2>&1 || echo "ct.sym is MISSING"
+                    "$JAVA_HOME/bin/javac" -version 2>&1
+                    "$JAVA_HOME/bin/javac" --release 21 -version 2>&1 || echo "javac --release 21 FAILED"
+                    echo "-----------------------"
+
                     export MAVEN_USER_HOME="$WORKSPACE/.m2"
                     export MAVEN_REPO_LOCAL="$WORKSPACE/.m2/repository"
                     mkdir -p "$MAVEN_REPO_LOCAL"
