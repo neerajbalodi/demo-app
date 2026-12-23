@@ -26,6 +26,15 @@ pipeline {
         stage('Build') {
             steps {
                 sh '''
+                    # Use the installed JDK 21 for Maven, not the Jenkins default
+                    JDK21=$(ls -d /usr/lib/jvm/*21* 2>/dev/null | head -1)
+                    if [ -n "$JDK21" ]; then
+                        export JAVA_HOME="$JDK21"
+                        export PATH="$JAVA_HOME/bin:$PATH"
+                    fi
+                    echo "JAVA_HOME=$JAVA_HOME"
+                    java -version
+
                     export MAVEN_USER_HOME="$WORKSPACE/.m2"
                     export MAVEN_REPO_LOCAL="$WORKSPACE/.m2/repository"
                     mkdir -p "$MAVEN_REPO_LOCAL"
@@ -43,6 +52,13 @@ pipeline {
         stage('Deploy locally') {
             steps {
                 sh '''
+                    # Run the app with JDK 21 as well
+                    JDK21=$(ls -d /usr/lib/jvm/*21* 2>/dev/null | head -1)
+                    if [ -n "$JDK21" ]; then
+                        export JAVA_HOME="$JDK21"
+                        export PATH="$JAVA_HOME/bin:$PATH"
+                    fi
+
                     mkdir -p "$APP_DIR"
                     cp "target/$JAR_NAME" "$APP_DIR/$JAR_NAME"
 
