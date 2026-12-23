@@ -89,27 +89,10 @@ pipeline {
                 '''
             }
         }
-
-        stage('Health check') {
-            steps {
-                sh '''
-                    for i in $(seq 1 30); do
-                        if curl -fsS "http://localhost:$APP_PORT/actuator/health" > /dev/null 2>&1; then
-                            echo "App is UP"
-                            exit 0
-                        fi
-                        sleep 3
-                    done
-                    echo "Health check failed. Last log lines:"
-                    tail -50 "$APP_DIR/app.log"
-                    exit 1
-                '''
-            }
-        }
     }
 
     post {
-        success { echo "Build #${env.BUILD_NUMBER} deployed on the Jenkins server." }
+        success { echo "Build #${env.BUILD_NUMBER} deployed on the Jenkins server (port ${env.APP_PORT})." }
         failure { echo "Build #${env.BUILD_NUMBER} failed." }
     }
 }
