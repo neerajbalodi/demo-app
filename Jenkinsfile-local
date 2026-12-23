@@ -1,0 +1,80 @@
+pipeline {
+    agent { label 'built-in' }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    environment {
+        APP_NAME           = 'myapp'
+        JAR_NAME           = 'myapp-0.0.1-SNAPSHOT.jar'
+        APP_PORT           = '8080'
+        APP_DIR            = "${JENKINS_HOME}/apps/myapp"
+        // Stops Jenkins from killing the app process when this build finishes
+        JENKINS_NODE_COOKIE = 'dontKillMe'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build') {
+            steps {
+                sh 'chmod +x mvnw || true'
+                sh './mvnw -B clean package -DskipTests'
+            }
+            post {
+                success {
+                    archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
+                }
+            }
+        }
+
+        stage('Deploy locally') {
+            steps {
+                sh '''
+                    mkdir -p "$APP_DIR"
+                    cp "target/$JAR_NAME" "$APP_DIR/$JAR_NAME"
+
+                    # Stop the previous run, if we started one
+                    if [ -f "$APP_DIR/app.pid" ] && kill -0 "$(cat "$APP_DIR/app.pid")" 2>/dev/null; then
+                        kill "$(cat "$APP_DIR/app.pid")" || true
+                        sleep 5
+                    fi
+
+                    cd "$APP_DIR"
+                    nohup java -jar "$JAR_NAME" --server.port="$APP_PORT" > app.log 2>&1 < /dev/null &
+                    echo $! > app.pid
+                    echo "Started PID $(cat app.pid)"
+                '''
+            }
+        }
+
+        stage('Health check') {
+            steps {
+                sh '''
+                    for i in $(seq 1 30); do
+                        if curl -fsS "http://localhost:$APP_PORT/actuator/health" > /dev/null 2>&1; then
+                            echo "App is UP"
+                            exit 0
+                        fi
+                        sleep 3
+                    done
+                    echo "Health check failed. Last log lines:"
+                    tail -50 "$APP_DIR/app.log"
+                    exit 1
+                '''
+            }
+        }
+    }
+
+    post {
+        success { echo "Build #${env.BUILD_NUMBER} deployed on the Jenkins server." }
+        failure { echo "Build #${env.BUILD_NUMBER} failed." }
+    }
+}
