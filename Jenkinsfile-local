@@ -12,6 +12,8 @@ pipeline {
         JAR_NAME            = 'myapp-0.0.1-SNAPSHOT.jar'
         APP_PORT            = '8080'
         APP_DIR             = "${JENKINS_HOME}/apps/myapp"
+        // Portable JDK is downloaded here once and reused by later builds
+        BUILD_JDK_DIR       = "${JENKINS_HOME}/tools/temurin-21"
         // Stops Jenkins from killing the app process when this build finishes
         JENKINS_NODE_COOKIE = 'dontKillMe'
     }
@@ -23,24 +25,33 @@ pipeline {
             }
         }
 
+        stage('Prepare JDK 21 (compiler)') {
+            steps {
+                sh '''
+                    if [ -x "$BUILD_JDK_DIR/bin/javac" ]; then
+                        echo "Portable JDK already present"
+                    else
+                        echo "Downloading Temurin JDK 21 (one-time)..."
+                        mkdir -p "$BUILD_JDK_DIR.tmp"
+                        curl -fsSL -o "$WORKSPACE/jdk21.tar.gz" \
+                          "https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse"
+                        tar -xzf "$WORKSPACE/jdk21.tar.gz" -C "$BUILD_JDK_DIR.tmp" --strip-components=1
+                        rm -f "$WORKSPACE/jdk21.tar.gz"
+                        rm -rf "$BUILD_JDK_DIR"
+                        mv "$BUILD_JDK_DIR.tmp" "$BUILD_JDK_DIR"
+                    fi
+                    "$BUILD_JDK_DIR/bin/javac" -version
+                '''
+            }
+        }
+
         stage('Build') {
             steps {
                 sh '''
-                    # Use the installed JDK 21 for Maven, not the Jenkins default
-                    JDK21=$(ls -d /usr/lib/jvm/*21* 2>/dev/null | head -1)
-                    if [ -n "$JDK21" ]; then
-                        export JAVA_HOME="$JDK21"
-                        export PATH="$JAVA_HOME/bin:$PATH"
-                    fi
+                    export JAVA_HOME="$BUILD_JDK_DIR"
+                    export PATH="$JAVA_HOME/bin:$PATH"
                     echo "JAVA_HOME=$JAVA_HOME"
                     java -version
-
-                    # Diagnose the JDK: release 21 needs lib/ct.sym and javac support
-                    echo "--- JDK diagnostics ---"
-                    ls -l "$JAVA_HOME/lib/ct.sym" 2>&1 || echo "ct.sym is MISSING"
-                    "$JAVA_HOME/bin/javac" -version 2>&1
-                    "$JAVA_HOME/bin/javac" --release 21 -version 2>&1 || echo "javac --release 21 FAILED"
-                    echo "-----------------------"
 
                     export MAVEN_USER_HOME="$WORKSPACE/.m2"
                     export MAVEN_REPO_LOCAL="$WORKSPACE/.m2/repository"
@@ -59,12 +70,8 @@ pipeline {
         stage('Deploy locally') {
             steps {
                 sh '''
-                    # Run the app with JDK 21 as well
-                    JDK21=$(ls -d /usr/lib/jvm/*21* 2>/dev/null | head -1)
-                    if [ -n "$JDK21" ]; then
-                        export JAVA_HOME="$JDK21"
-                        export PATH="$JAVA_HOME/bin:$PATH"
-                    fi
+                    # Run the app with the Java 21 already installed on the server
+                    java -version
 
                     mkdir -p "$APP_DIR"
                     cp "target/$JAR_NAME" "$APP_DIR/$JAR_NAME"
